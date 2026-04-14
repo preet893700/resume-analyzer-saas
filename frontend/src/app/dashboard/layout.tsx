@@ -11,6 +11,7 @@ import {
   FileText,
   User,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react';
 import { ThemeToggle } from '../../components/ui/theme-toggle';
 import { cn } from '../../lib/utils';
@@ -19,6 +20,7 @@ const navItems = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, exact: true },
   { href: '/dashboard/analyze', label: 'Analyze Resume', icon: FileSearch },
   { href: '/dashboard/reports', label: 'My Reports', icon: FileText },
+  { href: '/dashboard/interview-prep', label: 'Interview Prep', icon: Sparkles },
   { href: '/dashboard/profile', label: 'Profile', icon: User },
 ];
 

@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.core.logging import get_logger, setup_logging
 from app.db.mongodb import connect_db, disconnect_db
 from app.routers import auth, resume, analysis
+from app.modules.interview_prep import router as interview_prep
 
 setup_logging()
 logger = get_logger(__name__)
@@ -89,6 +90,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
 app.include_router(resume.router, prefix="/api/resumes", tags=["Resumes"])
 app.include_router(analysis.router, prefix="/api/analyses", tags=["Analyses"])
+app.include_router(interview_prep.router, prefix="/api/interview-prep", tags=["Interview Prep"])
 
 
 @app.get("/api/health")

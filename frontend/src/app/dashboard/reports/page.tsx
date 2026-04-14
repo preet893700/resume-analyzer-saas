@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import {
   FileText,
@@ -10,6 +11,8 @@ import {
   Clock,
   AlertCircle,
   FileSearch,
+  Sparkles,
+  MessageSquare,
 } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { useApiClient, useAuthReady } from '../../../hooks/useApiClient';
@@ -35,6 +38,7 @@ function ScoreBadge({ score }: { score: number | null }) {
 function StatusBadge({ status }: { status: string }) {
   const config = {
     completed: { icon: CheckCircle, label: 'Completed', color: 'text-brand-500' },
+    active: { icon: Clock, label: 'In Progress', color: 'text-blue-400' },
     pending: { icon: Clock, label: 'Pending', color: 'text-amber-400' },
     processing: { icon: Clock, label: 'Processing', color: 'text-blue-400' },
     failed: { icon: AlertCircle, label: 'Failed', color: 'text-destructive' },
@@ -51,15 +55,28 @@ function StatusBadge({ status }: { status: string }) {
 export default function ReportsPage() {
   const api = useApiClient();
   const authReady = useAuthReady();
-  const { data: analyses, isLoading } = useQuery({
+  const [activeTab, setActiveTab] = useState<'resume' | 'interview'>('resume');
+
+  // Resume Analyses Query
+  const { data: analyses, isLoading: isLoadingAnalyses } = useQuery({
     queryKey: ['analyses'],
     queryFn: () => api.get('/analyses/').then((r) => r.data),
-    enabled: authReady,
+    enabled: authReady && activeTab === 'resume',
     refetchInterval: (query) => {
       const data = query.state.data as any[] | undefined;
       return data?.some((a) => ['pending', 'processing'].includes(a.status)) ? 2000 : false;
     },
   });
+
+  // Interview Sessions Query
+  const { data: interviewSessions, isLoading: isLoadingInterviews } = useQuery({
+    queryKey: ['interview-sessions'],
+    queryFn: () => api.get('/interview-prep/sessions').then((r) => r.data),
+    enabled: authReady && activeTab === 'interview',
+  });
+
+  const isLoading = activeTab === 'resume' ? isLoadingAnalyses : isLoadingInterviews;
+  const currentData = activeTab === 'resume' ? analyses : interviewSessions;
 
   return (
     <div className="max-w-4xl mx-auto space-y-8">
@@ -67,70 +84,113 @@ export default function ReportsPage() {
         <div>
           <h1 className="text-2xl font-display font-bold">My Reports</h1>
           <p className="text-muted-foreground mt-1">
-            All your resume analysis results
+            Access your resume analysis and interview performance history
           </p>
         </div>
         <Button asChild>
-          <Link href="/dashboard/analyze">
-            <FileSearch className="w-4 h-4 mr-2" />
-            New Analysis
+          <Link href={activeTab === 'resume' ? "/dashboard/analyze" : "/dashboard/interview-prep"}>
+            {activeTab === 'resume' ? <FileSearch className="w-4 h-4 mr-2" /> : <Sparkles className="w-4 h-4 mr-2" />}
+            New {activeTab === 'resume' ? 'Analysis' : 'Interview'}
           </Link>
         </Button>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 p-1 bg-muted/50 rounded-2xl w-fit">
+        <button
+          onClick={() => setActiveTab('resume')}
+          className={cn(
+            "px-6 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center gap-2",
+            activeTab === 'resume' 
+              ? "bg-card text-foreground shadow-sm border border-border/40" 
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <FileText className="w-4 h-4" />
+          Resume Reports
+        </button>
+        <button
+          onClick={() => setActiveTab('interview')}
+          className={cn(
+            "px-6 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center gap-2",
+            activeTab === 'interview' 
+              ? "bg-card text-foreground shadow-sm border border-border/40" 
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          <MessageSquare className="w-4 h-4" />
+          Interview Prep
+        </button>
       </div>
 
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4, 5].map((i) => <SkeletonCard key={i} className="h-20" />)}
         </div>
-      ) : !analyses?.length ? (
-        <div className="py-24 text-center rounded-2xl border border-dashed border-border/60">
-          <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-lg font-medium">No reports yet</p>
-          <p className="text-muted-foreground text-sm mt-1">
-            Run your first analysis to see your resume score
+      ) : !currentData?.length ? (
+        <div className="py-24 text-center rounded-3xl border border-dashed border-border/60 bg-muted/20">
+          {activeTab === 'resume' ? (
+            <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+          ) : (
+            <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+          )}
+          <p className="text-lg font-medium text-foreground">No reports found</p>
+          <p className="text-muted-foreground text-sm mt-1 max-w-xs mx-auto">
+            {activeTab === 'resume' 
+              ? "Run your first resume analysis to see your score and feedback."
+              : "Complete your first mock interview to see your performance results."}
           </p>
-          <Button asChild className="mt-6">
-            <Link href="/dashboard/analyze">Analyze My Resume</Link>
+          <Button asChild className="mt-8 rounded-xl h-12 px-8">
+            <Link href={activeTab === 'resume' ? "/dashboard/analyze" : "/dashboard/interview-prep"}>
+              Get Started
+            </Link>
           </Button>
         </div>
       ) : (
         <div className="space-y-3">
-          {analyses.map((analysis: any, i: number) => (
-            <motion.div
-              key={analysis.analysis_id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.04 }}
-            >
-              <Link
-                href={`/dashboard/reports/${analysis.analysis_id}`}
-                className="flex items-center gap-4 p-5 rounded-2xl border border-border/60 bg-card/50 hover:border-brand-500/30 hover:bg-card transition-all group"
+          <AnimatePresence mode="popLayout">
+            {currentData.map((item: any, i: number) => (
+              <motion.div
+                key={activeTab === 'resume' ? item.analysis_id : item.session_id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.2, delay: i * 0.03 }}
               >
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold truncate">
-                    {analysis.job_title || 'Untitled Position'}
+                <Link
+                  href={activeTab === 'resume' 
+                    ? `/dashboard/reports/${item.analysis_id}` 
+                    : `/dashboard/interview-prep/result?id=${item.session_id}`}
+                  className="flex items-center gap-4 p-5 rounded-2xl border border-border/40 bg-card/40 backdrop-blur-sm hover:border-brand-500/40 hover:bg-card/80 transition-all group shadow-sm"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold truncate text-foreground/90">
+                      {item.job_title || (activeTab === 'resume' ? 'Untitled Position' : 'Untitled Interview')}
+                    </div>
+                    <div className="flex items-center gap-2.5 mt-1.5 flex-wrap">
+                      <span className="text-sm text-muted-foreground">
+                        {item.company_name || 'No company'}
+                      </span>
+                      <span className="text-border/60 text-xs">·</span>
+                      <span className="text-sm text-muted-foreground whitespace-nowrap">
+                        {new Date(item.created_at).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </span>
+                      <span className="text-border/60 text-xs text-brand-500/20">·</span>
+                      <StatusBadge status={item.status} />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3 mt-1.5">
-                    <span className="text-sm text-muted-foreground">
-                      {analysis.company_name || 'No company'}
-                    </span>
-                    <span className="text-border">·</span>
-                    <span className="text-sm text-muted-foreground">
-                      {new Date(analysis.created_at).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </span>
-                    <span className="text-border">·</span>
-                    <StatusBadge status={analysis.status} />
+                  <ScoreBadge score={item.score} />
+                  <div className="w-9 h-9 rounded-xl bg-muted/50 flex items-center justify-center group-hover:bg-brand-500/10 transition-colors">
+                    <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-brand-500 transition-colors shrink-0" />
                   </div>
-                </div>
-                <ScoreBadge score={analysis.score} />
-                <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-brand-500 transition-colors shrink-0" />
-              </Link>
-            </motion.div>
-          ))}
+                </Link>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       )}
     </div>
